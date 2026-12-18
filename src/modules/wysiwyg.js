@@ -1940,9 +1940,10 @@
     },
 
     // 所见即所得的编辑器外壳同步：
-    //   1) 行号——所见即所得下隐藏（与阅读模式一致，无编辑 gutter），离开时按设置恢复；
-    //   2) 最大宽度——设置 maxWidth 时与阅读模式同款居中（阅读模式是 #preview 内联
-    //      max-width + margin:0 auto，遮罩在 CM 行流里，对 .CodeMirror-lines 做等价处理）。
+    //   行号——所见即所得下隐藏（与阅读模式一致，无编辑 gutter），离开时按设置恢复。
+    //   （原 maxWidth 限宽居中已随该设置项移除（2026-12-15）：行留白由
+    //   --wysiwyg-line-inset（= 正文边距 --preview-padding）在 CSS 层驱动，见 styles.css
+    //   「.editor-container.wysiwyg-mode .CodeMirror pre.CodeMirror-line」等规则。）
     // 在 renderWysiwygMasks（进入）/ clearWysiwygMasks（离开）/ applySettings（设置变更）调用。
     applyWysiwygEditorChrome() {
       const cm = this.cm;
@@ -1951,17 +1952,6 @@
       try {
         cm.setOption('lineNumbers', on ? false : !!(this.settings && this.settings.lineNumbers));
       } catch (_) { /* 切换失败不阻断 */ }
-      let linesEl = null;
-      try {
-        const wrapper = cm.getWrapperElement();
-        linesEl = wrapper ? wrapper.querySelector('.CodeMirror-lines') : null;
-      } catch (_) {}
-      if (linesEl) {
-        const inset = on && this.settings && this.settings.maxWidth;
-        linesEl.style.maxWidth = inset ? this.settings.maxWidth + 'px' : '';
-        linesEl.style.marginLeft = inset ? 'auto' : '';
-        linesEl.style.marginRight = inset ? 'auto' : '';
-      }
     },
 
     // 所见即所得下的 #锚点 跳转（TOC 链接 / 文中交叉引用）：目标标题在某个遮罩节点里，
@@ -4404,7 +4394,7 @@
         this.clearWysiwygMasks();
         if (this.viewMode !== 'wysiwyg') return;
         if (!cm.lineCount || cm.lineCount() === 0) return;
-        // 进入/停留在所见即所得：编辑器外壳按阅读模式对齐（去行号、maxWidth 居中）
+        // 进入/停留在所见即所得：编辑器外壳按阅读模式对齐（去行号；行留白由 CSS inset 变量驱动）
         this.applyWysiwygEditorChrome();
 
         // 全量预渲染：行数 ≤ 上限 → 整篇文档成为 CM 视口（所有行恒渲染 + 恒实测高度、
@@ -4721,6 +4711,10 @@
     refreshWysiwygBlocks(c) {
       if (this.viewMode !== 'wysiwyg' || !this.cm) return;
       this._wysiwygLastChange = c || null;
+      // setValue 是整篇替换：CM 会把所有行 widget 连同节点一起销毁，旧 marks 只剩死引用。
+      // 增量路径按「源文相同」重键会把这些死标记复用到新块上 → marks 表有 N 项但 DOM 里
+      // 一个遮罩都没有（整篇停在源码态，2026-12-03 真机复现）。整篇替换必须走全量重建。
+      if (c && c.origin === 'setValue') this._wysiwygFullResetPending = true;
       if (this._wysiwygMaskTimer) clearTimeout(this._wysiwygMaskTimer);
       // 安全标志累积：自上次解析以来的**所有**变更都安全才可跳过重解析
       if (this._wysiwygSafeSinceParse == null) this._wysiwygSafeSinceParse = true;
@@ -4736,6 +4730,14 @@
           self.refreshWysiwygBlocks(self._wysiwygLastChange);
           return;
         }
+        // 整篇替换（setValue）后旧遮罩节点已随行 widget 销毁，增量重键会复用死标记：
+        // 直接全量重建（renderWysiwygMasks 内部先 clearWysiwygMasks 再重挂全部块）。
+        if (self._wysiwygFullResetPending && !self._wysiwygPreRendering) {
+          self._wysiwygFullResetPending = false;
+          self.renderWysiwygMasks();
+          return;
+        }
+        self._wysiwygFullResetPending = false;
         // S90 问题 3：块边界未变 → 跳过重解析 + 重键 + 重挂遮罩，只跑轻量尾
         //（decor/分段/高亮均为幂等 no-op 或廉价重刷）。
         const safeSkip = !!(self._wysiwygBlocks && self._wysiwygSafeSinceParse && !self._wysiwygCellEditing);
@@ -5641,6 +5643,8 @@
       if (this._wysiwygCellEditing) this._wysiwygEndCellEdit(true);
       // 在飞的全量预渲染作废（离开所见即所得 / 切标签 / 打开文件）
       this._cancelWysiwygPreRender();
+      // 整篇替换待重建标记随本次清理一并作废（调用方可能已手动 renderWysiwygMasks）
+      this._wysiwygFullResetPending = false;
       // 光标行状态复位（2026-10-17 QA 审查 P2）：_wysiwygInlineCurLine 无其它复位点，
       // 本方法在「离开所见即所得 / 切标签 / 打开文件 / 遮罩整体重建」时必被调用；
       // 不复位时新文档光标行号恰与旧值相同 → _applyWysiwygInlineCurLine 的 === 早退，

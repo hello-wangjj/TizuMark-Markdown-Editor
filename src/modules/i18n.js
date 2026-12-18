@@ -81,6 +81,11 @@
         setText('status-text', t('ready'));
         document.getElementById('word-count').textContent = t('words') + ': 0';
         document.getElementById('preview-word-count').textContent = t('previewWords') + ': 0';
+        // issue #119：选中字数若有显示，随语言切换重算文案（编辑器口径即时重算）
+        if (this.cm && typeof this.updateSelectionCount === 'function') {
+          this.updateSelectionCount(window.WordCount
+            ? WordCount.countSelectionStats(this.cm.getSelections()) : null);
+        }
         document.getElementById('line-count').textContent = t('lines') + ': 0';
         if (this.cm) {
           const cur = this.cm.getCursor();
@@ -122,7 +127,6 @@
         // 不能再以 set-font-size / set-preview-font-size 为锚点，否则会把「自定义字体」分组标题误改名）
         setSectionTitle('set-tab-size', t('editor'));
         setSectionTitle('set-line-height', t('previewSection'));
-        setRowLabel('set-max-width', t('maxWidth'));
         setSectionTitle('set-default-view', t('behavior'));
         setRowLabel('set-default-view', t('defaultView'));
         setRowLabel('set-scroll-sync', t('scrollSync'));
@@ -158,6 +162,7 @@
         setRowLabel('set-ui-font-size', t('uiFontSize'));
         setRowLabel('set-preview-font-weight', t('previewFontWeight'));
         setRowLabel('set-editor-font-weight', t('editorFontWeight'));
+        setRowLabel('set-preview-padding', t('previewPadding'));
         const softBreaksHint = document.querySelector('#setting-soft-breaks-hint .hint-text');
         if (softBreaksHint) softBreaksHint.textContent = t('softBreaksHint');
         const ctoqHint = document.querySelector('#setting-clear-tabs-on-quit-hint .hint-text');
@@ -168,6 +173,8 @@
         if (tabSizeHint) tabSizeHint.textContent = t('tabSizeHint');
         const codeScrollHint = document.querySelector('#setting-code-scroll-hint .hint-text');
         if (codeScrollHint) codeScrollHint.textContent = t('codeScrollHint');
+        const scrollSyncHint = document.querySelector('#setting-scroll-sync-hint .hint-text');
+        if (scrollSyncHint) scrollSyncHint.textContent = t('scrollSyncHint');
         const trayHint = document.querySelector('#setting-show-tray-icon-hint .hint-text');
         if (trayHint) trayHint.textContent = t('showTrayIconHint');
         const allFilesHint = document.querySelector('#setting-show-all-files-hint .hint-text');
@@ -528,7 +535,6 @@
         if (this._selects && this._selects.language) this._selects.language.applyI18n(t);
         if (this._selects && this._selects.tabSize) this._selects.tabSize.applyI18n(t);
         if (this._selects && this._selects.lineHeight) this._selects.lineHeight.applyI18n(t);
-        if (this._selects && this._selects.maxWidth) this._selects.maxWidth.applyI18n(t);
         if (this._selects && this._selects.defaultView) this._selects.defaultView.applyI18n(t);
         if (this._selects && this._selects.closeAction) this._selects.closeAction.applyI18n(t);
         if (this._selects && this._selects.imageInsertMode) this._selects.imageInsertMode.applyI18n(t);

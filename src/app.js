@@ -86,10 +86,12 @@ class MarkdownEditor {
     this.statusText = document.getElementById('status-text');
     this.cursorPosition = document.getElementById('cursor-position');
     this.wordCountEl = document.getElementById('word-count');
+    this.selectionCountEl = document.getElementById('selection-count'); // issue #119 选中字数
     this.previewWordCountEl = document.getElementById('preview-word-count');
     this.lineCountEl = document.getElementById('line-count');
 
     this.initEditor();
+    this.initImeAnchor();   // issue #113：窗口移动/缩放后 WebView2 IME 重锚护栏（仅 Windows）
     this.applyShortcuts();
     this.initEventListeners();
     this.initResizer();
@@ -123,6 +125,7 @@ class MarkdownEditor {
     this.applyViewMode();
     this.updateMaximizeIcon();
     this.updateWordCount();
+    this._initSelectionCountListener(); // issue #119：预览区选中字数（编辑器路径走 cursorActivity）
     // 多窗口：分离窗口不自动检查更新（反目标：每个分离窗口 5s 后各弹一份更新框）；
     // 菜单手动「检查更新」保留（installUpdate 已拒分离窗口执行）。
     if (!(window.__tizumarkBoot && window.__tizumarkBoot.detached)) {
@@ -434,6 +437,7 @@ Object.assign(MarkdownEditor.prototype, TMSlash.mixin);
 Object.assign(MarkdownEditor.prototype, TMEmptyHint.mixin);
 Object.assign(MarkdownEditor.prototype, TMWysiwyg.mixin);
 Object.assign(MarkdownEditor.prototype, TMLifecycle.mixin);
+Object.assign(MarkdownEditor.prototype, TMImeAnchor.mixin);
 Object.assign(MarkdownEditor.prototype, TMToolbar.mixin);
 Object.assign(MarkdownEditor, TMExport.statics);
 
